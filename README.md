@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/language-Python-blue.svg" alt="Python">
   <img src="https://img.shields.io/badge/development-AI%20assisted-green.svg" alt="AI Assisted">
   <img src="https://img.shields.io/badge/evaluation-ROC%20AUC-purple.svg" alt="ROC AUC">
-  <img src="https://img.shields.io/badge/models-XGBoost%20%7C%20LightGBM-green.svg" alt="Models">
+  <img src="https://img.shields.io/badge/models-XGBoost%20%7C%20LightGBM-blue.svg" alt="Models">
 </p>
 
 ---
