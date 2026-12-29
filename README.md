@@ -1,115 +1,210 @@
-# Predicting Employee Attrition
 
-An implementation plan for [Kaggle Playground Series S6E12](https://www.kaggle.com/competitions/playground-series-s6e12). The goal is to predict the probability that an employee leaves the company (`attrition = Yes`). Kaggle scores submissions using ROC AUC.
+# Employee Attrition Prediction
 
-**Status:** Planning. The code and results described below are planned; no model has been trained in this repository.
+**Predicting employee attrition with machine learning.**
 
-## Data
+> A tabular classification project for [Kaggle Playground Series S6E12](https://www.kaggle.com/competitions/playground-series-s6e12), exploring employee attrition prediction through exploratory data analysis, gradient boosting, feature engineering, and ensemble modelling.
 
-The provided `train.csv` has 699,689 rows and 28 columns, including `id` and `attrition`. Features cover job level, pay, tenure, workload, employee scores and job categories.
+<p align="center">
+  <img src="https://img.shields.io/badge/language-Python-blue.svg" alt="Python">
+  <img src="https://img.shields.io/badge/models-XGBoost%20%7C%20LightGBM-green.svg" alt="Models">
+  <img src="https://img.shields.io/badge/evaluation-ROC%20AUC-purple.svg" alt="ROC AUC">
+  <img src="https://img.shields.io/badge/status-completed-blue.svg" alt="Status">
+  <img src="https://img.shields.io/badge/development-AI%20assisted-lightgrey.svg" alt="AI Assisted">
+</p>
 
-Download `test.csv` and `sample_submission.csv` from the competition's Data tab. Place the files in `data/`:
+---
 
-```text
-data/
-  train.csv
-  test.csv
-  sample_submission.csv
-```
+## Results
 
-Keep competition data and generated predictions out of Git. Join the competition and accept its rules before submitting.
+| Model | Local ROC AUC |
+|---|---:|
+| Logistic Regression | 0.831362 |
+| LightGBM | 0.835868 |
+| XGBoost | 0.836364 |
+| XGBoost + LightGBM | 0.836383 |
+| Engineered Feature Blend | 0.836456 |
+| **Risk Score Blend** | **0.836508** |
 
-## Planned repository layout
+The final approach combines boosted-tree models, engineered features, and learned risk scores to achieve the best local ROC AUC.
 
-```text
-README.md
-requirements.txt
-.gitignore
-attrition/
-  __init__.py
-  features.py       # Shared feature creation for train and test
-  train.py          # Cross-validation, training and submission generation
-data/               # Local competition CSVs (ignored by Git)
-artifacts/          # Models, scores and predictions (ignored by Git)
-```
+> **Validation note:** All results are based on a stratified 80/20 holdout split. The same holdout was used for early stopping and blend selection, so small improvements should be treated cautiously. Kaggle leaderboard scores may differ.
 
-## Implementation steps
+---
 
-### 1. Inspect the data
+## Overview
 
-- Check target balance, missing values, duplicates and feature distributions.
-- Compare train and test distributions when the test file is available.
-- Check whether `id` carries stable information; exclude it from the baseline.
-- Map `No` to `0` and `Yes` to `1`.
+Employee attrition is a classification problem in which the objective is to estimate the likelihood of an employee leaving an organization based on available employee-related features.
 
-### 2. Build the LightGBM baseline
+This project explores the problem through a progression of machine learning approaches, starting with a simple baseline and gradually introducing more complex models, feature engineering, and prediction blending.
 
-- Use a shuffled, stratified 5-fold split with a fixed seed of 42.
-- Preserve categorical columns as categories and use the same feature preparation for train and test.
-- Train one model per fold with early stopping on validation AUC.
-- Save out-of-fold (OOF) predictions, fold scores and each fold's best iteration.
-- Average the five models' predictions for the test set.
+The goal is not just to train a single model, but to evaluate different approaches and combine complementary predictive signals to improve performance.
 
-### 3. Add features and measure their impact
+## Dataset
 
-Start with a small set of features:
+The project uses the [Kaggle Playground Series S6E12](https://www.kaggle.com/competitions/playground-series-s6e12) dataset.
 
-| Feature | Calculation |
-| --- | --- |
-| Income per level | `monthly_income / job_level` |
-| Tenure share | `years_at_company / total_working_years` |
-| Promotion share | `years_since_promotion / years_at_company` |
-| Prior work years | `total_working_years - years_at_company` |
-| Burnout and engagement gap | `burnout_score - engagement_score` |
-| Work pressure | `overtime_hours_per_week * burnout_score` |
+| Property | Value |
+|---|---:|
+| Training Records | 699,689 |
+| Test Records | 299,867 |
+| Target | `attrition` |
+| Positive Class | `Yes` |
+| Negative Class | `No` |
+| Positive Class Rate | ~17.79% |
+| Evaluation Metric | ROC AUC |
 
-Handle zero denominators as missing values. Compare each feature set using the same folds and retain changes that improve OOF AUC consistently.
+The training dataset contains the target column, while the test dataset is used to generate predictions for submission.
 
-### 4. Compare and blend models
+## Approach
 
-- Try CatBoost and XGBoost after the LightGBM baseline is established.
-- Tune learning rate, tree complexity and regularization using the same folds.
-- Compare probability and rank averaging on OOF predictions.
-- If adding target encoding, compute it inside training folds to prevent leakage.
-- Track experiments and avoid choosing settings solely from the public leaderboard.
+The modelling workflow follows an incremental approach, evaluating progressively more complex methods.
 
-### 5. Prepare the submission
+### 1. Exploratory Data Analysis
 
-- Match predictions to the IDs and order in `sample_submission.csv`.
-- Check for missing or duplicate IDs and nonfinite values.
-- Export `submission.csv` with `id,attrition` and probabilities between 0 and 1.
-- Upload the file to Kaggle manually and record the score with the experiment settings.
+The initial exploration focuses on understanding the dataset and identifying potentially useful predictive patterns.
 
-## Planned quick start
+- Missing values and duplicate records
+- Feature distributions
+- Target class balance
+- Attrition rates across employee groups
+- Relationships between numerical features and attrition
 
-Once the training entry point and dependencies are implemented, the intended Windows workflow is:
+Engagement and burnout showed some of the strongest numerical correlations with the target.
+
+The exploration workflow generates a feature report to support subsequent modelling decisions.
+
+### 2. Data Preprocessing
+
+The data is prepared for modelling through a consistent preprocessing pipeline.
+
+- Exclude `id` from model inputs
+- Encode `No` as `0` and `Yes` as `1`
+- Use stratified sampling to preserve target distribution during validation
+- Prepare features according to individual model requirements
+
+### 3. Logistic Regression Baseline
+
+Logistic Regression provides a simple baseline for evaluating the predictive signal available in the dataset.
+
+It establishes a reference point before introducing more complex models and helps measure the improvements achieved through nonlinear modelling and feature engineering.
+
+**Local ROC AUC: 0.831362**
+
+### 4. Gradient Boosting Models
+
+LightGBM and XGBoost are introduced to capture nonlinear relationships and feature interactions that a linear model may not represent effectively.
+
+Both models are evaluated independently before their predictions are combined.
+
+| Model | Local ROC AUC |
+|---|---:|
+| LightGBM | 0.835868 |
+| XGBoost | 0.836364 |
+
+### 5. Feature Engineering
+
+Additional features are constructed to represent relationships and patterns that may not be directly captured by the original columns.
+
+These features are incorporated into the modelling workflow and evaluated alongside the existing boosted-tree models.
+
+The engineered feature blend achieves a local ROC AUC of **0.836456**.
+
+### 6. Risk Score Blending
+
+The final workflow incorporates learned risk scores alongside the existing model predictions.
+
+The approach combines complementary predictive signals from:
+
+- Gradient-boosted models
+- Engineered features
+- Learned risk scores
+
+The resulting blend achieves the best local ROC AUC of **0.836508**.
+
+## Implementation
+
+The project is implemented in Python with a command-line workflow for data exploration, baseline modelling, and ensemble training.
+
+| Component | Purpose |
+|---|---|
+| Exploration | Inspect dataset characteristics and generate feature reports |
+| Logistic Regression | Establish a baseline and generate predictions |
+| LightGBM | Train a gradient-boosted tree model |
+| XGBoost | Train an alternative boosted-tree model |
+| Feature Engineering | Construct additional predictive features |
+| Risk Score Blending | Combine complementary predictive signals |
+| Submission Pipeline | Generate predictions in Kaggle submission format |
+
+The ensemble workflow executes its components in dependency order and generates the final submission file.
+
+## Development
+
+This project was developed with AI assistance for implementation, debugging, and experimentation.
+
+The workflow involved iterative model development, evaluation, feature engineering, and experimentation with different prediction combinations.
+
+## Setup & Run
+
+### Requirements
+
+- Python 3.12+
+- [uv](https://docs.astral.sh/uv/)
+- Kaggle competition dataset
+
+### Installation
+
+Clone the repository and install dependencies:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m attrition.train --train data/train.csv --test data/test.csv --sample data/sample_submission.csv --output artifacts/lgbm
+uv sync --frozen
 ```
 
-The planned training command will also accept just `--train data/train.csv` for a validation run before the test data is available.
+### Dataset Setup
 
-## Expected outputs
+Download the competition data from [Kaggle](https://www.kaggle.com/competitions/playground-series-s6e12) after accepting the competition rules.
+
+Place the following files in the repository root:
 
 ```text
-artifacts/lgbm/
-  metrics.json               # Fold AUC, OOF AUC and training settings
-  oof.csv                    # ID, target, fold and prediction
-  feature_importance.csv     # Feature importance across folds
-  fold_1.txt                 # One LightGBM model per fold
-  ...
-  submission.csv             # Created when test data is provided
+train.csv
+test.csv
 ```
 
-## Milestones
+Competition data, generated predictions, and trained models are excluded from Git.
 
-- [ ] Data exploration and repository setup
-- [ ] LightGBM baseline and reproducible validation
-- [ ] Feature experiments
-- [ ] Additional models and blending
-- [ ] Final submission and experiment summary
+### Run Data Exploration
 
-Competition deadline: December 31, 2026, 23:59 UTC. Check the competition page for schedule changes.
+```powershell
+uv run python main.py explore
+```
+
+Generates a feature report covering the dataset and target relationships.
+
+### Train the Baseline
+
+```powershell
+uv run python main.py logistic
+```
+
+Trains Logistic Regression and generates test predictions.
+
+### Run the Ensemble
+
+```powershell
+uv run python main.py ensemble
+```
+
+Runs LightGBM, XGBoost, engineered features, and cross-fitted risk scores in dependency order.
+
+The complete workflow may take several minutes or longer on CPU.
+
+### Submission
+
+The final submission is generated at:
+
+```text
+artifacts/risk_scores/blend_submission.csv
+```
+
+The generated CSV can be submitted to the Kaggle competition for leaderboard evaluation.
